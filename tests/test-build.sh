@@ -257,6 +257,9 @@ make_files() {
 while read -r name component tag _; do
     [[ -n "${name}" ]] && make_files "${name}" "${tag}"
 done < <(python3 "${inst}/scripts/build-modules-catalogue.py" list "${repo}/modules.env")
+# one release lists another file next to its two archives, as mcp v0.5.0 does with its command line
+first="$(python3 "${inst}/scripts/build-modules-catalogue.py" list "${repo}/modules.env" | head -n 1 | cut -d' ' -f1)"
+printf '%s  some-tool-linux-amd64.tar.gz\n' "$(printf 'e%.0s' $(seq 1 64))" >>"${T}/files/${first}/checksums.txt"
 
 add_alice() { # a module of another owner in modules.env
     cat >>"${repo}/modules.env" <<'EOF'
@@ -293,10 +296,11 @@ assert set(os.listdir(os.path.join(d, "mirror"))) == want and len(want) == 3, wa
 for e in c3["modules"]:
     folder = os.path.join(d, "mirror", "m-%s-%s" % (e["name"], e["tag"]))
     assert sorted(os.listdir(folder)) == sorted(["checksums.txt"] + [a["url"].rsplit("/", 1)[1] for a in e["assets"].values()]), os.listdir(folder)
-    # the bytes: each archive is the one the catalogue digests, checksums.txt is the release's
+    # the bytes: each archive is the one the catalogue digests, checksums.txt is the two lines of the archives and nothing else
     for a in e["assets"].values():
         assert hashlib.sha256(open(os.path.join(folder, a["url"].rsplit("/", 1)[1]), "rb").read()).hexdigest() == a["sha256"], a
-    assert open(os.path.join(folder, "checksums.txt"), "rb").read() == open(os.path.join(sys.argv[2], e["name"], "checksums.txt"), "rb").read()
+    lines = sorted("%s  %s\n" % (a["sha256"], a["url"].rsplit("/", 1)[1]) for a in e["assets"].values())
+    assert sorted(open(os.path.join(folder, "checksums.txt")).readlines()) == lines and len(lines) == 2, folder
 EOF
     grep -q "test only" "${T}/log" && grep -q "reads catalogue-2.json" "${T}/log" && grep -q "reads catalogue-3.json" "${T}/log" &&
     grep -q "OWNERS_BASE_URL=https://github.com CARRY_CATALOGUE=$" "${T}/log" && [[ ! -s "${T}/calls" ]]; then

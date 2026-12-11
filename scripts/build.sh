@@ -213,7 +213,11 @@ while read -r name component tag commit tier owner; do
         done
     fi
     mkdir "${result}/mirror/m-${name}-${tag}"
-    cp "${work}/stage/${name}/checksums.txt" "${archives[@]}" "${result}/mirror/m-${name}-${tag}/"
+    cp "${archives[@]}" "${result}/mirror/m-${name}-${tag}/"
+    # checksums.txt with the lines of the two archives only: a release may list other files next to them
+    # (mcp v0.5.0 lists a command line), and mirror.sh takes exactly these two lines
+    (cd "${result}/mirror/m-${name}-${tag}" && sha256sum -- *.tar.gz >checksums.txt) ||
+        fail "Module ${name}: the checksums.txt to copy could not be written."
 done <<<"${fresh}"
 
 if [[ -n "${published2}" ]]; then
